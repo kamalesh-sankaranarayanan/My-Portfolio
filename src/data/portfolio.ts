@@ -29,7 +29,7 @@ export const profile = {
   github: 'https://github.com/kamalesh-sankaranarayanan',
   linkedin: 'https://www.linkedin.com/in/kamalesh-s-22330428b/',
   leetcode: 'https://leetcode.com/u/JePcaCbI3d/',
-  resume: '/resume.pdf',
+  resume: '/resume.pdf?v=20261202',
   githubUser: 'kamalesh-sankaranarayanan'
 };
 
@@ -205,6 +205,15 @@ export const achievements = [
 ];
 
 export const certificates = [
+  {
+    title: 'Software Internship Certificate',
+    issuer: 'RND Optimizar Private Limited',
+    date: 'June 30, 2026',
+    category: 'Software',
+    icon: Code2,
+    credential: 'Software internship: May 26 - June 30, 2026',
+    link: '/certificates/RND.jpeg'
+  },
   {
     title: 'Oracle Cloud Infrastructure 2025 Certified Foundations Associate',
     issuer: 'Oracle',

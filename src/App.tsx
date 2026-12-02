@@ -1,8 +1,8 @@
-import { motion } from 'framer-motion';
-import { ArrowDown, Code2, Download, ExternalLink, Mail, Phone, Rocket, ShieldCheck, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { MotionConfig, motion, useScroll } from 'framer-motion';
+import { ArrowDown, ArrowUp, Check, ChevronDown, Code2, Copy, Download, ExternalLink, Mail, Menu, Pause, Play, Phone, Rocket, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { achievements, certificates, companies, experiences, heroStats, navItems, profile, projects, skills } from './data/portfolio';
-import CustomCursor from './components/CustomCursor';
-import { Particles } from './components/Particles';
+import { PortfolioTerminal } from './components/PortfolioTerminal';
 
 const rise = {
   hidden: { opacity: 0, y: 36 },
@@ -24,28 +24,84 @@ function Pill({ children }: { children: string }) {
 }
 
 export default function App() {
-  return (
-    <main>
-      <CustomCursor />
-      <Particles />
+  const [activeSection, setActiveSection] = useState('top');
+  const [query, setQuery] = useState('');
+  const [projectFilter, setProjectFilter] = useState('All');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [motionPaused, setMotionPaused] = useState(false);
+  const { scrollYProgress } = useScroll();
+  const filteredProjects = projects.filter((project) => {
+    const matchesFilter = projectFilter === 'All' || (projectFilter === 'Live demos' ? Boolean(project.live) : !project.live);
+    return matchesFilter && [project.title, project.category, ...project.tech].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  });
 
-      <nav className="nav glass">
-        <a className="brand" href="#top">KS</a>
-        <div className="nav-links">
-          {navItems.map((item) => <a key={item} href={`#${item.toLowerCase()}`}>{item}</a>)}
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) setActiveSection(entry.target.id);
+      });
+    }, { rootMargin: '-15% 0px -65% 0px', threshold: 0 });
+    document.querySelectorAll('main > section[id]').forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (copyState === 'idle') return;
+    const timeout = window.setTimeout(() => setCopyState('idle'), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [copyState]);
+
+  async function copyEmail() {
+    try {
+      await navigator.clipboard.writeText(profile.email);
+      setCopyState('copied');
+    } catch {
+      setCopyState('error');
+    }
+  }
+
+  function exploreSkill(skill: string) {
+    setQuery(skill);
+    setProjectFilter('All');
+    document.getElementById('projects')?.scrollIntoView();
+    document.querySelector<HTMLInputElement>('.project-search input')?.focus({ preventScroll: true });
+  }
+
+  function resetProjects() {
+    setQuery('');
+    setProjectFilter('All');
+  }
+
+  return (
+    <MotionConfig reducedMotion={motionPaused ? 'always' : 'user'}>
+    <main className={motionPaused ? 'motion-paused' : ''} onClick={(event) => {
+      if ((event.target as Element).closest('a[href="#projects"]')) resetProjects();
+    }}>
+      <div className="tech-traces" aria-hidden="true"><i /><i /><i /></div>
+      <a className="skip-link" href="#projects">Skip to projects</a>
+      <motion.div className="reading-progress" style={{ scaleX: scrollYProgress }} aria-hidden="true" />
+
+      <nav className="nav glass" aria-label="Main navigation" onKeyDown={(event) => { if (event.key === 'Escape') { setMenuOpen(false); document.getElementById('menu-toggle')?.focus(); } }}>
+        <a className="brand" href="#top" aria-label="Kamalesh home" onClick={() => setMenuOpen(false)}>KS<span className="brand-label">KAMALESH<span>SOFTWARE ENGINEERING</span></span></a>
+        <button id="menu-toggle" type="button" className="icon-button menu-toggle" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} aria-controls="section-navigation" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={22} /> : <Menu size={22} />}</button>
+        <div id="section-navigation" className={`nav-links ${menuOpen ? 'is-open' : ''}`}>
+          {navItems.map((item) => <a key={item} href={`#${item.toLowerCase()}`} onClick={() => setMenuOpen(false)} aria-current={activeSection === item.toLowerCase() ? 'location' : undefined}>{item}</a>)}
         </div>
+        <button type="button" className="icon-button motion-toggle" aria-label={motionPaused ? 'Enable motion' : 'Pause motion'} title={motionPaused ? 'Enable motion' : 'Pause motion'} aria-pressed={motionPaused} onClick={() => setMotionPaused(!motionPaused)}>{motionPaused ? <Play size={16} /> : <Pause size={16} />}</button>
       </nav>
 
       <section id="top" className="hero section">
         <motion.div className="hero-copy" initial="hidden" animate="visible" variants={rise} transition={{ duration: 0.65 }}>
           <div className="status-chip"><span /> Open to Backend / Software Engineering roles</div>
           <p className="eyebrow">Backend / AI Systems / Cloud / IoT / Streaming / DSA</p>
-          <h1>{profile.name}</h1>
+          <h1>{profile.name.split(' ')[0]} <span className="family-name">{profile.name.split(' ').slice(1).join(' ')}</span></h1>
           <h3>Backend-focused CSE student building AI, cloud, IoT, and adaptive streaming projects.</h3>
-          <p className="hero-text">{profile.tagline} I am aiming for serious engineering roles at product companies by showing deployed projects, clean architecture, DSA consistency, and a clear backend roadmap.</p>
+          <p className="hero-text">{profile.tagline}</p>
           <div className="hero-actions">
             <a className="primary-btn" href="#projects"><Rocket size={18} /> Explore Projects</a>
             <a className="secondary-btn" href={profile.resume} download="Kamalesh-Sankaranarayanan-Resume.pdf"><Download size={18} /> Download Resume</a>
+            <a className="secondary-btn" href={profile.resume} target="_blank" rel="noreferrer"><ExternalLink size={18} /> View Resume</a>
             <a className="secondary-btn" href={profile.github} target="_blank" rel="noreferrer"><Code2 size={18} /> GitHub</a>
           </div>
           <div className="hero-stats">
@@ -57,7 +113,7 @@ export default function App() {
           <div className="terminal-top"><span /><span /><span /></div>
           <div className="code-label">portfolio.kernel.ts</div>
           <pre>{`const kamalesh = {\n  role: "Backend Software Engineer",
-  education: "PSG iTech - CSE - 8.73 CGPA",
+  education: "PSG iTech - CSE - ${heroStats.find((stat) => stat.label === 'CGPA')?.value} CGPA",
   currentOffer: "Infosys DSE",
   focus: ["DSA", "Backend APIs", "AI Workflows", "Streaming"],
   nextLearning: ["System Design", "Distributed Systems"],
@@ -68,12 +124,13 @@ export default function App() {
             <div><Sparkles /><span>Live deployments</span></div>
             <div><Code2 /><span>Public GitHub</span></div>
           </div>
+          <PortfolioTerminal />
         </motion.div>
-        <a className="scroll-cue" href="#about"><ArrowDown /></a>
+        <a className="scroll-cue" href="#about" aria-label="Go to About"><ArrowDown /></a>
       </section>
 
       <section id="about" className="section about-section">
-        <SectionHeading eyebrow="About" title="Backend-focused student with hands-on project experience." copy="A concise overview of my education, current strengths, internships, and direction toward backend software engineering." />
+        <SectionHeading eyebrow="About" title="Engineering with purpose." />
         <div className="about-grid">
           <div className="about-card glass large-card">
             <h4>Engineering Focus</h4>
@@ -89,18 +146,20 @@ export default function App() {
           </div>
         </div>
         <div className="company-strip glass">
+          <p className="company-caption">Companies I'm interested in</p>
           {companies.map((company) => <span key={company}>{company}</span>)}
         </div>
       </section>
 
       <section id="skills" className="section">
-        <SectionHeading eyebrow="Skills" title="Backend, AI, cloud, and core CS skills used across projects." />
+        <SectionHeading eyebrow="Skills" title="My engineering toolkit." />
         <div className="skills-grid">
-          {skills.map(({ group, icon: Icon, items, level }) => (
+          {skills.map(({ group, icon: Icon, items }) => (
             <motion.div className="skill-card glass" key={group} initial="hidden" whileInView="visible" viewport={{ once: true }} variants={rise}>
-              <div className="skill-head"><Icon /><h4>{group}</h4><strong>{level}%</strong></div>
-              <div className="meter"><span style={{ width: `${level}%` }} /></div>
-              <div className="pill-row">{items.map((item) => <Pill key={item}>{item}</Pill>)}</div>
+              <div className="skill-head"><Icon /><h4>{group}</h4></div>
+              <div className="pill-row">{items.map((item) => projects.some((project) => project.tech.some((tech) => tech.toLowerCase() === item.toLowerCase()))
+                ? <button type="button" className="pill skill-link" key={item} title={`Explore ${item} projects`} aria-label={`Explore ${item} projects`} onClick={() => exploreSkill(item)}>{item}<Search size={12} aria-hidden="true" /></button>
+                : <Pill key={item}>{item}</Pill>)}</div>
             </motion.div>
           ))}
         </div>
@@ -124,12 +183,28 @@ export default function App() {
       </section>
 
       <section id="projects" className="section">
-        <SectionHeading eyebrow="Projects" title="Selected projects with demos, code, and technical details." copy="Each card explains what the project does, how it is built, the main features, challenges, and possible next improvements." />
+        <SectionHeading eyebrow="Projects" title="Systems I've built." />
+        <div className="project-toolbar">
+          <div className="project-filters" role="group" aria-label="Filter projects">
+            {['All', 'Live demos', 'Repository / concept'].map((filter) => (
+              <button key={filter} type="button" aria-pressed={projectFilter === filter} onClick={() => { setProjectFilter(filter); if (filter === 'All') setQuery(''); }}>{filter}</button>
+            ))}
+          </div>
+          <div className="project-search">
+            <Search size={18} aria-hidden="true" />
+            <input type="search" aria-label="Search projects by name or technology" placeholder="Search projects or stack" value={query} onChange={(event) => setQuery(event.target.value)} />
+            {query && <button type="button" title="Clear search" aria-label="Clear search" onClick={() => setQuery('')}><X size={18} /></button>}
+          </div>
+        </div>
+        <div className="project-results"><p className="project-count" role="status">{filteredProjects.length} of {projects.length} projects{query.trim() ? ` matching "${query.trim()}"` : ''}</p>
+          {(query || projectFilter !== 'All') && <button type="button" className="reset-projects" onClick={resetProjects}><X size={14} /> Show all projects</button>}
+        </div>
+        {filteredProjects.length === 0 && <div className="empty-projects"><p>No projects match this search.</p><button className="secondary-btn" onClick={() => { setQuery(''); setProjectFilter('All'); }}>Reset filters</button></div>}
         <div className="projects-grid">
-          {projects.map((project, index) => {
+          {filteredProjects.map((project, index) => {
             const Icon = project.icon;
             return (
-              <motion.article className="project-card glass" key={project.title} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.15 }} variants={rise} transition={{ delay: index * 0.04 }}>
+              <motion.article className="project-card glass" key={project.title} initial={{ y: 24 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.65, delay: Math.min(index * 0.04, 0.16) }}>
                 <div className="project-visual">
                   <Icon />
                   <span>{project.category}</span>
@@ -140,14 +215,18 @@ export default function App() {
                   <p className="one-liner">{project.oneLiner}</p>
                   <p className="description">{project.description}</p>
                   <div className="pill-row">{project.tech.map((tech) => <Pill key={tech}>{tech}</Pill>)}</div>
-                  <div className="architecture-flow">
-                    {project.architecture.map((step) => <span key={step}>{step}</span>)}
-                  </div>
+                  <details className="technical-details">
+                  <summary>Technical deep dive <ChevronDown size={18} /></summary>
+                  <h4 className="architecture-heading">Architecture & implementation</h4>
+                  <ol className="architecture-flow">
+                    {project.architecture.map((step, stepIndex) => <li key={step} style={{ animationDelay: `${stepIndex * 45}ms` }}><span>{step}</span></li>)}
+                  </ol>
                   <div className="project-details">
                     <div><strong>Features</strong>{project.features.map((x) => <small key={x}>{x}</small>)}</div>
                     <div><strong>Challenges</strong>{project.challenges.map((x) => <small key={x}>{x}</small>)}</div>
                     <div><strong>Roadmap</strong>{project.roadmap.map((x) => <small key={x}>{x}</small>)}</div>
                   </div>
+                  </details>
                   <div className="project-actions">
                     {project.live ? <a className="primary-btn" href={project.live} target="_blank" rel="noreferrer">Live Demo <ExternalLink size={16} /></a> : <span className="disabled-btn">Demo coming soon</span>}
                     {project.github ? <a className="secondary-btn" href={project.github} target="_blank" rel="noreferrer">Source <Code2 size={16} /></a> : <span className="disabled-btn">Planned repo</span>}
@@ -160,10 +239,11 @@ export default function App() {
       </section>
 
       <section id="certificates" className="section certificates-section">
-        <SectionHeading eyebrow="Certificates" title="Certifications, internships, and course completion proof." copy="A verified collection of certificates linked directly from the portfolio." />
+        <SectionHeading eyebrow="Certificates" title="Credentials & continuous learning." />
         <div className="certificates-grid">
           {certificates.map(({ title, issuer, date, category, credential, link, icon: Icon }, index) => (
-            <motion.article className="certificate-card glass" key={title} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.2 }} variants={rise} transition={{ delay: index * 0.05 }}>
+            <motion.article className="certificate-card glass" key={title} initial={{ y: 24 }} whileInView={{ y: 0 }} viewport={{ once: true, amount: 0.05 }} transition={{ duration: 0.65, delay: Math.min(index * 0.04, 0.16) }}>
+              <a className="certificate-preview" href={link} target="_blank" rel="noreferrer" aria-label={`View ${title}`}><img src={/\.pdf$/i.test(link) ? `/certificates/previews/${decodeURIComponent(link.split('/').pop()!).replace(/\.pdf$/i, '.png')}` : link} alt={title} loading="lazy" width="640" height="400" /></a>
               <div className="certificate-icon"><Icon /></div>
               <div className="certificate-body">
                 <span>{category}</span>
@@ -193,7 +273,7 @@ export default function App() {
       </section>
 
       <section id="github" className="section github-section">
-        <SectionHeading eyebrow="GitHub + Coding" title="Public code, coding practice, and project activity." copy="A stable summary of my GitHub work, main languages, backend stack, and LeetCode progress." />
+        <SectionHeading eyebrow="GitHub + Coding" title="Beyond the finished project." />
         <div className="github-layout">
           <div className="github-card glass">
             <h3>GitHub: {profile.githubUser}</h3>
@@ -257,13 +337,17 @@ export default function App() {
           <p>I am looking for opportunities where I can work on backend systems, AI-enabled products, cloud applications, databases, APIs, streaming systems, and distributed-systems learning.</p>
           <div className="contact-actions">
             <a className="primary-btn" href={`mailto:${profile.email}`}><Mail size={18} /> {profile.email}</a>
+            <button type="button" className="icon-button copy-email" onClick={copyEmail} title={copyState === 'copied' ? 'Email copied' : 'Copy email address'} aria-label={copyState === 'copied' ? 'Email copied' : 'Copy email address'}>{copyState === 'copied' ? <Check size={18} /> : <Copy size={18} />}</button>
             <a className="secondary-btn" href={`tel:${profile.phone}`}><Phone size={18} /> {profile.phone}</a>
             <a className="secondary-btn" href={profile.linkedin} target="_blank" rel="noreferrer">LinkedIn <ExternalLink size={16} /></a>
           </div>
+          <p className="copy-status" role="status">{copyState === 'copied' ? 'Email address copied.' : copyState === 'error' ? `Clipboard unavailable. Email: ${profile.email}` : ''}</p>
         </div>
       </section>
 
       <footer>Copyright 2026 {profile.name}. Built as a software engineering portfolio.</footer>
+      {activeSection !== 'top' && <a className="back-to-top" href="#top" title="Back to top" aria-label="Back to top"><ArrowUp size={20} /></a>}
     </main>
+    </MotionConfig>
   );
 }
